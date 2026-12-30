@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "_comment": "Engines, modes, LLM APIs and always-on (resident) services. Copy to config\\stack.json and edit. Read by gpu-mode-panel.exe and by your action scripts (scripts\\gui-action.ps1, scripts\\resident.ps1). Never put secrets here: API keys are referenced by environment-variable NAME only (key_env).",
+  "services": [
+    {
+      "id": "berthd",
+      "name": "GPU lease daemon",
+      "note": "optional arbiter · admin",
+      "kind": "berthd",
+      "port": 0
+    },
+    {
+      "id": "comfyui",
+      "name": "ComfyUI",
+      "note": "image pipeline · 8188",
+      "kind": "berth",
+      "berth_as": "comfyui",
+      "port": 8188,
+      "health": "http://127.0.0.1:8188/system_stats",
+      "signature": "(^|[\\\\/\"\\s])ComfyUI\\\\(ComfyUI\\\\)?main\\.py(?=$|[\"'\\s])|(^|[\\\\/\"\\s])berth(\\.exe)?[\"']?\\s+run\\b.*--as\\s+comfyui(?=$|[\"'\\s])"
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama",
+      "note": "vision model · 11434",
+      "kind": "berth",
+      "berth_as": "ollama",
+      "port": 11434,
+      "health": "http://127.0.0.1:11434/api/tags",
+      "signature": "(^|[\\\\/\"\\s])ollama(\\.exe)?[\"']?\\s+serve(?=$|[\"'\\s])|(^|[\\\\/\"\\s])berth(\\.exe)?[\"']?\\s+run\\b.*--as\\s+ollama(?=$|[\"'\\s])"
+    },
+    {
+      "id": "workshop",
+      "name": "Web UI",
+      "note": "project web UI · 8765",
+      "kind": "direct",
+      "stop": "owned",
+      "port": 8765,
+      "health": "http://127.0.0.1:8765/",
+      "launcher": "apps\\webui\\start-webui.bat",
+      "args": [
+        "--no-open"
+      ],
+      "signature": "(^|[\\\\/\"\\s])start-webui\\.bat(?=$|[\"'\\s])",
+      "record_tree": "^python"
+    },
+    {
+      "id": "llm",
+      "name": "Local LLM Server",
+      "note": "OpenAI-compatible chat · 8080",
+      "kind": "berth",
+      "berth_as": "llm",
+      "port": 8080,
+      "health": "http://127.0.0.1:8080/health",
+      "signature": "(?i)(^|[\\\\/\"\\s])llama-server(\\.exe)?[\"']?\\s.*--port\\s+8080(?=$|[\"'\\s])|(^|[\\\\/\"\\s])berth(\\.exe)?[\"']?\\s+run\\b.*--as\\s+llm(?=$|[\"'\\s])",
+      "wait_secs": 300,
+      "warn": "Uses the whole GPU (cannot run with ComfyUI)"
+    },
+    {
+      "id": "forge",
+      "name": "Forge Neo",
+      "note": "image UI · 7860",
+      "kind": "direct",
+      "stop": "port",
+      "port": 7860,
+      "health": "http://127.0.0.1:7860/",
+      "launcher": "apps\\forge\\start-forge.ps1",
+      "signature": "(^|[\\\\/\"\\s])start-forge\\.ps1(?=$|[\"'\\s])|(^|[\\\\/\"\\s])launch\\.py(?=$|[\"'\\s])",
+      "wait_secs": 300,
+      "warn": "Shares VRAM with ComfyUI (do not run both)"
+    }
+  ],
+  "modes": [
+    {
+      "id": "studio",
+      "label": "스튜디오 모드",
+      "short": "스튜디오",
+      "desc": "ComfyUI + Ollama + Web UI — 이미지 작업",
+      "services": [
+        "berthd",
+        "comfyui",
+        "ollama",
+        "workshop"
+      ],
+      "detect": {
+        "priority": 2,
+        "on": [
+          "comfyui",
+          "ollama",
+          "workshop"
+        ],
+        "off": []
+      }
+    },
+    {
+      "id": "art",
+      "label": "그림 모드",
+      "short": "그림",
+      "desc": "Forge Neo 만 — 그림 UI (7860)",
+      "services": [
+        "berthd",
+        "forge"
+      ],
+      "detect": {
+        "priority": 3,
+        "on": [
+          "forge"
+        ],
+        "off": [
+          "comfyui",
+          "llm"
+        ]
+      }
+    },
+    {
+      "id": "llm",
+      "label": "LLM 서버 모드",
+      "short": "LLM",
+      "desc": "로컬 LLM 서버가 GPU 전체 사용 — 채팅 (8080)",
+      "services": [
+        "berthd",
+        "llm"
+      ],
+      "detect": {
+        "priority": 1,
+        "on": [
+          "llm"
+        ],
+        "off": []
+      }
+    },
+    {
+      "id": "minimal",
+      "label": "최소 모드",
+      "short": "최소",
+      "desc": "데몬만 — GPU 비움",
+      "services": [
+        "berthd"
+      ],
+      "detect": {
+        "priority": 99,
+        "on": [],
+        "off": [
+          "*"
+        ]
+      }
+    }
+  ],
+  "apis": [],
+  "resident": [
+    {
+      "id": "gateway",
+      "name": "HTTPS gateway",
+      "note": "remote access reverse proxy · 8443",
+      "kind": "process",
+      "launcher": "apps\\gateway\\start-gateway.bat",
+      "ports": [
+        8443,
+        8444
+      ],
+      "signature": "(?i)apps\\\\gateway\\\\(start-gateway\\.bat|server\\.js)",
+      "wait_secs": 120,
+      "confirm_stop": "게이트웨이를 끄면 다른 기기의 원격 접속(8443)이 끊깁니다. 다시 켤 때까지 들어올 수 없습니다."
+    },
+    {
+      "id": "board",
+      "name": "Progress board",
+      "note": "task status web · 8790",
+      "kind": "process",
+      "launcher": "apps\\board\\start-board.bat",
+      "ports": [
+        8790
+      ],
+      "signature": "(?i)apps\\\\board\\\\(start-board\\.bat|server\\.mjs)"
+    },
+    {
+      "id": "notes",
+      "name": "Notes",
+      "note": "notes web app · 8791",
+      "kind": "process",
+      "launcher": "apps\\notes\\start-notes.cmd",
+      "ports": [
+        8791
+      ],
+      "signature": "(?i)apps\\\\notes\\\\(start-notes\\.cmd|notes_server\\.py)"
+    },
+    {
+      "id": "cleanup",
+      "name": "Cleanup task",
+      "note": "scheduled task · every 10 min",
+      "kind": "task",
+      "task": "\\Maintenance\\cleanup-tick",
+      "launcher": "apps\\cleanup\\enable-cleanup.bat",
+      "wait_secs": 120
+    },
+    {
+      "id": "npu-assistant",
+      "name": "NPU assistant (8585)",
+      "note": "small LLM on the NPU · VRAM 0 · independent of GPU mode",
+      "kind": "process",
+      "tab": "local",
+      "launcher": "apps\\npu\\start-npu.bat",
+      "ports": [
+        8585
+      ],
+      "health_url": "http://127.0.0.1:8585/v2/health/ready",
+      "signature": "(?i)apps\\\\npu\\\\(start-npu\\.bat|_start-npu\\.ps1)",
+      "wait_secs": 120
+    }
+  ]
+}

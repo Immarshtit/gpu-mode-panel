@@ -1,0 +1,32 @@
+# Rust build output (never commit or copy)
+/target/
+
+# Your machine's files (copy from the examples)
+/config/stack.json
+/config/llm-mode.json
+/scripts/gui-action.ps1
+/scripts/resident.ps1
+/scripts/llm-mode.ps1
+/logs/
+/berth/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# Logs / backups
+*.log
+*.bak
+*.bak-*
+
+# Secrets (never commit)
+.env
+.env.*
+*.pem
+*.key
+*.pfx
