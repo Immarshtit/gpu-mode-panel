@@ -315,6 +315,11 @@ pub fn parse(text: &str) -> Result<Registry, String> {
         if a.name.trim().is_empty() {
             return Err(format!("API '{}' 의 name 이 비었습니다", a.id));
         }
+        if a.base_url.chars().any(|c| {
+            c.is_whitespace() || c.is_control() || r#"&|^%"'<>;`"#.contains(c)
+        }) {
+            return Err(format!("API '{}' 의 base_url 에 허용되지 않는 문자가 있습니다", a.id));
+        }
         if !(a.base_url.starts_with("http://") || a.base_url.starts_with("https://")) {
             return Err(format!("API '{}' 의 base_url 은 http(s):// 로 시작해야 합니다", a.id));
         }
@@ -634,6 +639,9 @@ mod tests {
         };
         assert!(api(&|a| { a.as_object_mut().unwrap().remove("name"); }).is_err());
         assert!(api(&|a| a["name"] = " ".into()).is_err());
+        for c in " \t\n\0&|^%\"'<>;`".chars() {
+            assert!(api(&|a| a["base_url"] = format!("https://a/{c}").into()).is_err());
+        }
         assert!(api(&|a| a["base_url"] = "HTTPS://a".into()).is_err());
         assert!(api(&|a| a["key_env"] = "   ".into()).is_err());
         assert!(api(&|a| a["key_env"] = "".into()).is_ok());

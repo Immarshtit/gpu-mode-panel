@@ -2,7 +2,7 @@
 
 use std::net::{SocketAddr, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 #[cfg(windows)]
@@ -105,19 +105,23 @@ pub fn port_open(port: u16) -> bool {
 /// to egui-winit's `links` feature -- and this crate builds eframe with
 /// `default-features = false`, so `links` is off and the request is dropped
 /// without an error. Pressing the port then did nothing at all, which is exactly
-/// what was reported ("포트 누르면 ... 무반응", 2026-11-11). Going through
-/// `cmd /c start` needs no feature flag and reports its own failure.
+/// what was reported ("포트 누르면 ... 무반응", 2026-11-11).
+#[cfg(windows)]
 pub fn open_url(url: &str) -> bool {
-    // The empty argument after `start` is the window title: without it, `start`
-    // treats a quoted URL as the title and opens nothing.
-    let mut cmd = Command::new("cmd");
-    cmd.args(["/c", "start", "", url])
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    #[cfg(windows)]
-    cmd.creation_flags(CREATE_NO_WINDOW);
-    cmd.spawn().is_ok()
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::UI::{Shell::ShellExecuteW, WindowsAndMessaging::SW_SHOWNORMAL};
+
+    let target: Vec<u16> = url.encode_utf16().chain([0]).collect();
+    // SAFETY: target is NUL-terminated and lives through the call.
+    let result = unsafe {
+        ShellExecuteW(null_mut(), null(), target.as_ptr(), null(), null(), SW_SHOWNORMAL)
+    };
+    result as isize > 32
+}
+
+#[cfg(not(windows))]
+pub fn open_url(_: &str) -> bool {
+    false
 }
 
 /// PID listening on `port`, or None.

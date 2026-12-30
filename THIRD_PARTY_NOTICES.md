@@ -1,5 +1,7 @@
 # Third-party notices
 
+This repository distributes source code only. It includes no prebuilt binaries.
+
 gpu-mode-panel itself is MIT-licensed (see [LICENSE](LICENSE)). A release binary statically links Rust crates from
 crates.io. Their licenses are permissive; the ones that need a specific notice or a license choice are listed below.
 Run `cargo metadata --format-version 1` (or a tool such as `cargo-about` / `cargo-deny`) for the full, current list.

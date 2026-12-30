@@ -164,7 +164,7 @@ fn new_op_id() -> String {
         .map(|d| d.as_nanos())
         .unwrap_or(0);
     let mixed = (nanos as u64) ^ ((std::process::id() as u64) << 32);
-    format!("{mixed:010x}")
+    format!("{:010x}", mixed & 0x00ff_ffff_ffff)
 }
 
 /// A wall-clock stamp for log run headers: local time as `YYYY-MM-DD HH:MM:SS`.
